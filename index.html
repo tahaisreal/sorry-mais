@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorry, Mais</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#4f94f7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff3f7f' d='M16 29C6 21 2 16 2 10.500a7.500 7.500 0 0 1 14-3.700 7.500 7.500 0 0 1 14 3.700C30 16 26 21 16 29z'/%3E%3C/svg%3E">
+<link rel="preload" href="modak.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Modak;src:url(modak.woff2) format("woff2");font-display:block}
+:root{--sky:#4f94f7;--word:#ff3f7f}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--sky);overflow:hidden;transition:background-color .9s;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body.happy{--sky:#ffa3c4}
+#stage{position:fixed;inset:0;height:100dvh;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#front{z-index:5}
+
+/* stickers: outer = place, middle = pop in + idle sway, img = reaction to a tap */
+.gif{position:absolute;left:0;top:0;padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation}
+.gif span{display:block;width:100%;height:100%;animation:pop .7s var(--in) cubic-bezier(.3,1.7,.5,1) backwards,sway var(--t) calc(var(--in) + .7s) ease-in-out infinite alternate}
+.gif img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 0 rgb(12 50 120/.16));-webkit-user-drag:none}
+.gif:focus-visible,#word:focus-visible{outline:4px solid #fff;outline-offset:4px;border-radius:24px}
+@keyframes pop{from{transform:scale(0) rotate(-40deg)}}
+@keyframes sway{from{transform:translateY(5px) rotate(calc(var(--r)*-1))}to{transform:translateY(-9px) rotate(var(--r))}}
+
+h1{position:absolute;inset:0;margin:0;display:grid;place-items:center;font-weight:400;pointer-events:none;z-index:3}
+#word{pointer-events:auto;all:unset;pointer-events:auto;cursor:pointer;display:flex;align-items:baseline;touch-action:manipulation;
+  font:400 min(34vw,25rem,52vh)/.8 Modak,"Arial Rounded MT Bold",sans-serif;color:var(--word);
+  -webkit-text-stroke:.09em #fff;paint-order:stroke fill;filter:drop-shadow(0 .035em 0 rgb(12 50 120/.28))}
+@media(min-width:700px){#word{font-size:min(25vw,25rem,52vh)}}
+.l{position:relative;display:block;transform-origin:50% 90%;animation:drop 1s calc(var(--i)*.13s + .15s) backwards,droop 3.4s calc(var(--i)*.22s + 1.3s) ease-in-out infinite}
+.l i{display:block;font-style:normal;transform-origin:50% 60%}
+.l svg.heart{display:block;width:.56em;height:.56em;overflow:visible;margin-left:.04em}
+@keyframes drop{
+  0%{transform:translateY(-110vh) scale(.8,1.3);animation-timing-function:cubic-bezier(.5,0,.9,.6)}
+  50%{transform:none}
+  60%{transform:scale(1.25,.6)}
+  76%{transform:translateY(-.12em) scale(.93,1.1)}
+  90%{transform:scale(1.05,.95)}
+  100%{transform:none}}
+@keyframes droop{0%,100%{transform:none}45%{transform:scale(1.05,.9) rotate(calc((var(--i) - 2)*1.6deg))}60%{transform:scale(1.05,.9) rotate(calc((var(--i) - 2)*1.6deg))}}
+
+/* the crying o */
+#face{position:absolute;inset:0;width:100%;height:100%;overflow:visible;-webkit-text-stroke:0;transition:opacity .25s}
+.happy #face{opacity:0}
+.tear{animation:tear 2.2s infinite ease-in}
+.tear.b{animation-delay:1.1s}
+@keyframes tear{0%{transform:scale(0)}25%{transform:scale(1)}40%{transform:translateY(4px);opacity:1}100%{transform:translateY(120px);opacity:0}}
+.lid{animation:blink 4.6s infinite;transform-box:fill-box;transform-origin:50% 50%}
+@keyframes blink{0%,94%,100%{transform:none}97%{transform:scaleY(.08)}}
+
+@media(prefers-reduced-motion:reduce){.gif span,.l,.tear,.lid{animation:none}.tear{transform:translateY(8px)}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="back"></canvas>
+  <div id="gifs"></div>
+  <h1><button id="word" aria-label="sorry"></button></h1>
+  <canvas id="front"></canvas>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id), stage=$('stage'), word=$('word');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const GIFS='009 077 054 046 111 038 085 060 110 021 043 102 098 053 063 112 024 093 049 020 056 029 073 067 008 062 059'.split(' ');
+const HEART='<svg class="heart" viewBox="0 0 32 30"><path fill="#ff3f7f" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round" d="M16 29C6 21 1 16 1 9.500a7.800 7.800 0 0 1 15-3 7.800 7.800 0 0 1 15 3C31 16 26 21 16 29z"/></svg>';
+const FACE=`<svg id="face" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+<ellipse cx="50" cy="50" rx="12" ry="24" fill="#ff3f7f"/>
+<g class="lid"><circle cx="31" cy="46" r="15" fill="#fff"/><circle cx="69" cy="46" r="15" fill="#fff"/>
+<g id="pupils"><circle cx="31" cy="47" r="10.500" fill="#2a1030"/><circle cx="69" cy="47" r="10.500" fill="#2a1030"/>
+<g fill="#fff"><circle cx="35" cy="42.500" r="3.600"/><circle cx="73" cy="42.500" r="3.600"/><circle cx="28" cy="51" r="1.800"/><circle cx="66" cy="51" r="1.800"/></g></g></g>
+<g fill="none" stroke="#2a1030" stroke-width="4.500" stroke-linecap="round"><path d="M16 29Q24 27 33 20"/><path d="M84 29Q76 27 67 20"/><path d="M42 76Q50 67 58 76"/></g>
+<g fill="#8fe3ff" stroke="#fff" stroke-width="2"><path class="tear" style="transform-origin:24px 62px" d="M24 58q8 11 0 16q-8-5 0-16z"/><path class="tear b" style="transform-origin:76px 62px" d="M76 58q8 11 0 16q-8-5 0-16z"/></g></svg>`;
+
+/* ---------- word ---------- */
+const SORRY=['s','o','r','r','y'], MAIS=['M','a','i','s',HEART];
+word.innerHTML=SORRY.map((c,i)=>`<span class="l" style="--i:${i}"><i>${c}</i>${i===1?FACE:''}</span>`).join('');
+const faces=[...word.querySelectorAll('.l i')];
+let happy=false, back=0;
+function flip(on){
+  if(happy===on) return;
+  happy=on; clearTimeout(back);
+  document.body.classList.toggle('happy',on);
+  word.setAttribute('aria-label',on?'Mais':'sorry');
+  faces.forEach((f,i)=>{
+    const put=()=>f.innerHTML=(on?MAIS:SORRY)[i];
+    if(calm) return put();
+    f.animate([{transform:'none'},{transform:'scaleY(0)'}],{duration:150,delay:i*70,easing:'ease-in',fill:'backwards'}).onfinish=()=>{
+      put(); f.animate([{transform:'scaleY(0)'},{transform:'scaleY(1.25)'},{transform:'none'}],{duration:380,easing:'ease-out'});
+    };
+  });
+  if(on) back=setTimeout(()=>flip(false),4200);
+}
+word.onclick=()=>{
+  flip(!happy);
+  const b=word.getBoundingClientRect();
+  if(happy) for(let i=0;i<5;i++) burst(b.left+b.width*(i+.5)/5,b.top+b.height/2,9);
+};
+addEventListener('pointermove',e=>{
+  const f=$('face').getBoundingClientRect(), dx=e.clientX-f.left-f.width/2, dy=e.clientY-f.top-f.height/2, d=Math.hypot(dx,dy)||1, k=Math.min(4.5,d/30);
+  $('pupils').setAttribute('transform',`translate(${dx/d*k} ${dy/d*k})`);
+});
+
+/* ---------- stickers: spread around the word, never under it ---------- */
+const els=GIFS.map((g,i)=>{
+  const b=document.createElement('button');
+  b.className='gif'; b.setAttribute('aria-label','sad sticker');
+  b.style.cssText=`--in:${(1.1+i*.07).toFixed(2)}s;--t:${(1.8+i*37%14/10).toFixed(1)}s;--r:${3+i*5%6}deg`;
+  b.innerHTML=`<span><img src="gifs/${g}.webp" alt="" draggable="false"></span>`;
+  b.onclick=()=>{
+    const r=b.getBoundingClientRect(); burst(r.left+r.width/2,r.top+r.height/2,14);
+    if(!calm) b.querySelector('img').animate([{transform:'none'},{transform:'scale(1.2,.75)'},{transform:'translateY(-45%) rotate(-14deg) scale(1.1)'},{transform:'translateY(-20%) rotate(12deg)'},{transform:'scale(1.15,.85)'},{transform:'none'}],{duration:800,easing:'ease-out'});
+  };
+  $('gifs').append(b); return b;
+});
+function layout(){
+  const W=stage.clientWidth, H=stage.clientHeight, w=word.offsetWidth, h=word.offsetHeight;
+  const bx=w/2, by=h/2, cx=W/2, cy=H/2;
+  const n=Math.max(10,Math.min(els.length,Math.round((W*H-w*h)/15500)));
+  let size=Math.min(190,Math.sqrt((W*H-w*h)/n)*1.02), pts;
+  for(let tries=0;tries<14;tries++,size*=.95){
+    let seed=7; const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+    const r=size/2, above=cy-by>size*.8, sides=cx-bx>size*.8;
+    pts=Array.from({length:n},(_,i)=>{
+      const a=i/n*Math.PI*2+rnd()*.3; return {x:cx+Math.cos(a)*W*(.3+rnd()*.2),y:cy+Math.sin(a)*H*(.3+rnd()*.2)};
+    });
+    for(let k=0;k<500;k++){
+      for(let i=0;i<n;i++)for(let j=0;j<i;j++){
+        const p=pts[i],q=pts[j]; let dx=p.x-q.x,dy=p.y-q.y,d=Math.hypot(dx,dy)||1; const o=size*1.02-d;
+        if(o>0){dx*=o/d*.5;dy*=o/d*.5;p.x+=dx;p.y+=dy;q.x-=dx;q.y-=dy}
+      }
+      for(const p of pts){
+        const ox=bx+r*.95-Math.abs(p.x-cx), oy=by+r*.95-Math.abs(p.y-cy);
+        if(ox>0&&oy>0){ if(above&&(oy<ox||!sides)) p.y+=(p.y<cy?-1:1)*oy; else p.x+=(p.x<cx?-1:1)*ox; }
+        p.x=Math.max(r*.92,Math.min(W-r*.92,p.x)); p.y=Math.max(r*.95,Math.min(H-r*.95,p.y));
+      }
+    }
+    let worst=0;
+    for(let i=0;i<n;i++)for(let j=0;j<i;j++) worst=Math.max(worst,1-Math.hypot(pts[i].x-pts[j].x,pts[i].y-pts[j].y)/size);
+    if(worst<.16) break;
+  }
+  els.forEach((e,i)=>{
+    e.hidden=i>=n; if(i>=n) return;
+    e.style.width=e.style.height=size+'px';
+    e.style.transform=`translate(${pts[i].x-size/2}px,${pts[i].y-size/2}px)`;
+  });
+}
+
+/* ---------- rain that turns into hearts ---------- */
+const bc=$('back'), fc=$('front'), b2=bc.getContext('2d'), f2=fc.getContext('2d');
+let W=0,H=0,drops=[],bits=[];
+function size(){
+  const d=Math.min(2,devicePixelRatio||1); W=stage.clientWidth; H=stage.clientHeight;
+  for(const [c,x] of [[bc,b2],[fc,f2]]){c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+  drops=Array.from({length:Math.round(Math.min(130,W*H/7500))},()=>({x:Math.random()*W,y:Math.random()*H,z:.5+Math.random()*.7}));
+}
+function heart(c,x,y,s,a,col){
+  c.save();c.translate(x,y);c.rotate(a);c.scale(s,s);c.fillStyle=col;c.beginPath();c.moveTo(0,.9);
+  c.bezierCurveTo(-1.5,-.1,-.9,-1.1,0,-.4);c.bezierCurveTo(.9,-1.1,1.5,-.1,0,.9);c.fill();c.restore();
+}
+function burst(x,y,n){
+  if(calm) return;
+  for(let i=0;i<n&&bits.length<160;i++){const a=Math.random()*7,v=140+Math.random()*320;
+    bits.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-220,s:8+Math.random()*13,a:Math.random()-.5,w:Math.random()*6-3,t:1.3,c:['#ff3f7f','#ffffff','#ffd84d'][i%3]})}
+}
+let last=0;
+function frame(t){
+  const dt=Math.min(.05,(t-last)/1000||0); last=t;
+  b2.clearRect(0,0,W,H); b2.lineCap='round';
+  for(const p of drops){
+    p.y+=(happy?110:620)*p.z*dt;
+    if(p.y>H+30){p.y=-30;p.x=Math.random()*W}
+    if(happy) heart(b2,p.x+Math.sin(p.y/40+p.x)*10,p.y,11*p.z,Math.sin(p.y/50)*.4,'rgb(255 255 255/.75)');
+    else{b2.strokeStyle=`rgb(196 224 255/${.55*p.z})`;b2.lineWidth=3.2*p.z;b2.beginPath();b2.moveTo(p.x,p.y);b2.lineTo(p.x,p.y+24*p.z);b2.stroke()}
+  }
+  f2.clearRect(0,0,W,H);
+  bits=bits.filter(p=>(p.t-=dt)>0);
+  for(const p of bits){p.vy+=700*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=p.w*dt;f2.globalAlpha=Math.min(1,p.t*2);heart(f2,p.x,p.y,p.s,p.a,p.c)}
+  f2.globalAlpha=1;
+  if(!calm) requestAnimationFrame(frame);
+}
+
+let lw=0,lh=0;
+function fit(force){
+  const w=innerWidth,h=innerHeight;
+  if(force!==true&&w===lw&&Math.abs(h-lh)<110) return; // ignore a phone's address bar sliding away
+  lw=w;lh=h; layout(); size(); if(calm) frame(0);
+}
+fit(true); requestAnimationFrame(frame);
+document.fonts.load('80px Modak').then(()=>fit(true),()=>{});
+addEventListener('resize',fit);
+}
+</script>
+</body>
+</html>
