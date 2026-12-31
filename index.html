@@ -101,7 +101,7 @@ word.onclick=()=>{
   const b=word.getBoundingClientRect();
   if(happy) for(let i=0;i<5;i++) burst(b.left+b.width*(i+.5)/5,b.top+b.height/2,9);
 };
-addEventListener('pointermove',e=>{
+for(const type of ['pointermove','pointerdown']) addEventListener(type,e=>{
   const f=$('face').getBoundingClientRect(), dx=e.clientX-f.left-f.width/2, dy=e.clientY-f.top-f.height/2, d=Math.hypot(dx,dy)||1, k=Math.min(4.5,d/30);
   $('pupils').setAttribute('transform',`translate(${dx/d*k} ${dy/d*k})`);
 });
@@ -111,15 +111,35 @@ const els=GIFS.map((g,i)=>{
   const b=document.createElement('button');
   b.className='gif'; b.setAttribute('aria-label','sad sticker');
   b.style.cssText=`--in:${(1.1+i*.07).toFixed(2)}s;--t:${(1.8+i*37%14/10).toFixed(1)}s;--r:${3+i*5%6}deg`;
-  b.innerHTML=`<span><img src="gifs/${g}.webp" alt="" draggable="false"></span>`;
+  b.innerHTML=`<span><img alt="" draggable="false"></span>`;
   b.onclick=()=>{
     const r=b.getBoundingClientRect(); burst(r.left+r.width/2,r.top+r.height/2,14);
     if(!calm) b.querySelector('img').animate([{transform:'none'},{transform:'scale(1.2,.75)'},{transform:'translateY(-45%) rotate(-14deg) scale(1.1)'},{transform:'translateY(-20%) rotate(12deg)'},{transform:'scale(1.15,.85)'},{transform:'none'}],{duration:800,easing:'ease-out'});
   };
-  $('gifs').append(b); return b;
+  b.src=`gifs/${g}.webp`; $('gifs').append(b); return b;
 });
+function place(pts,size){
+  els.forEach((e,i)=>{
+    e.hidden=i>=pts.length; if(e.hidden) return;
+    const img=e.querySelector('img'); if(!img.src) img.src=e.src; // only load the stickers this screen shows
+    e.style.width=e.style.height=size+'px';
+    e.style.transform=`translate(${pts[i].x-size/2}px,${pts[i].y-size/2}px)`;
+  });
+}
+/* upright phone: three staggered columns above and below the word */
+function portrait(W,H,h){
+  const gap=h*.06, band=(H-h)/2-gap, cw=W/3, rows=Math.max(1,Math.min(4,Math.round(band/(cw*.94)))), ch=band/rows;
+  const size=Math.min(cw*1.02,ch*1.04), top=[], bottom=[];
+  for(let y=0;y<rows;y++)for(let x=0;x<3;x++){
+    const px=cw*(x+.5)+(x-1)*-3, lift=(x===1?-1:1)*ch*.05;
+    top.push({x:px,y:ch*(y+.5)+lift}); bottom.push({x:px,y:H-ch*(rows-y-.5)-lift});
+  }
+  const pts=[]; top.forEach((p,i)=>pts.push(p,bottom[bottom.length-1-i]));
+  place(pts,size);
+}
 function layout(){
   const W=stage.clientWidth, H=stage.clientHeight, w=word.offsetWidth, h=word.offsetHeight;
+  if(H>W*1.2&&W<700) return portrait(W,H,h);
   const bx=w/2, by=h/2, cx=W/2, cy=H/2;
   const n=Math.max(10,Math.min(els.length,Math.round((W*H-w*h)/15500)));
   let size=Math.min(190,Math.sqrt((W*H-w*h)/n)*1.02), pts;
@@ -144,11 +164,7 @@ function layout(){
     for(let i=0;i<n;i++)for(let j=0;j<i;j++) worst=Math.max(worst,1-Math.hypot(pts[i].x-pts[j].x,pts[i].y-pts[j].y)/size);
     if(worst<.16) break;
   }
-  els.forEach((e,i)=>{
-    e.hidden=i>=n; if(i>=n) return;
-    e.style.width=e.style.height=size+'px';
-    e.style.transform=`translate(${pts[i].x-size/2}px,${pts[i].y-size/2}px)`;
-  });
+  place(pts,size);
 }
 
 /* ---------- rain that turns into hearts ---------- */
