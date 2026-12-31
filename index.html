@@ -28,10 +28,14 @@ canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 @keyframes sway{from{transform:translateY(5px) rotate(calc(var(--r)*-1))}to{transform:translateY(-9px) rotate(var(--r))}}
 
 h1{position:absolute;inset:0;margin:0;display:grid;place-items:center;font-weight:400;pointer-events:none;z-index:3}
-#word{pointer-events:auto;all:unset;pointer-events:auto;cursor:pointer;display:flex;align-items:baseline;touch-action:manipulation;
+#word{pointer-events:auto;all:unset;pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:center;touch-action:manipulation;
   font:400 min(34vw,25rem,52vh)/.8 Modak,"Arial Rounded MT Bold",sans-serif;color:var(--word);
   -webkit-text-stroke:.09em #fff;paint-order:stroke fill;filter:drop-shadow(0 .035em 0 rgb(12 50 120/.28))}
 @media(min-width:700px){#word{font-size:min(25vw,25rem,52vh)}}
+.row{display:flex;align-items:baseline;transition:transform .5s}
+.happy .row{transform:translateY(.24em)}
+.name{display:block;font-size:.4em;line-height:.8;margin-top:.42em;white-space:nowrap;word-spacing:.08em;-webkit-text-stroke:.16em #fff;transition:opacity .25s;animation:pop .7s 1.25s cubic-bezier(.3,1.7,.5,1) backwards}
+.happy .name{opacity:0}
 .l{position:relative;display:block;transform-origin:50% 90%;animation:drop 1s calc(var(--i)*.13s + .15s) backwards,droop 3.4s calc(var(--i)*.22s + 1.3s) ease-in-out infinite}
 .l i{display:block;font-style:normal;transform-origin:50% 60%}
 .l svg.heart{display:block;width:.56em;height:.56em;overflow:visible;margin-left:.04em}
@@ -53,14 +57,14 @@ h1{position:absolute;inset:0;margin:0;display:grid;place-items:center;font-weigh
 .lid{animation:blink 4.6s infinite;transform-box:fill-box;transform-origin:50% 50%}
 @keyframes blink{0%,94%,100%{transform:none}97%{transform:scaleY(.08)}}
 
-@media(prefers-reduced-motion:reduce){.gif span,.l,.tear,.lid{animation:none}.tear{transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){.gif span,.l,.name,.tear,.lid{animation:none}.tear{transform:translateY(8px)}}
 </style>
 </head>
 <body>
 <main id="stage">
   <canvas id="back"></canvas>
   <div id="gifs"></div>
-  <h1><button id="word" aria-label="sorry"></button></h1>
+  <h1><button id="word" aria-label="sorry mais alreem"></button></h1>
   <canvas id="front"></canvas>
 </main>
 <script>
@@ -79,14 +83,14 @@ const FACE=`<svg id="face" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid m
 
 /* ---------- word ---------- */
 const SORRY=['s','o','r','r','y'], MAIS=['M','a','i','s',HEART];
-word.innerHTML=SORRY.map((c,i)=>`<span class="l" style="--i:${i}"><i>${c}</i>${i===1?FACE:''}</span>`).join('');
+word.innerHTML='<span class="row">'+SORRY.map((c,i)=>`<span class="l" style="--i:${i}"><i>${c}</i>${i===1?FACE:''}</span>`).join('')+'</span><span class="name">mais alreem</span>';
 const faces=[...word.querySelectorAll('.l i')];
 let happy=false, back=0;
 function flip(on){
   if(happy===on) return;
   happy=on; clearTimeout(back);
   document.body.classList.toggle('happy',on);
-  word.setAttribute('aria-label',on?'Mais':'sorry');
+  word.setAttribute('aria-label',on?'Mais':'sorry mais alreem');
   faces.forEach((f,i)=>{
     const put=()=>f.innerHTML=(on?MAIS:SORRY)[i];
     if(calm) return put();
